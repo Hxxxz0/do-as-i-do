@@ -59,6 +59,31 @@ Review `config/paths.sh`.
 ./run_pipeline.sh whisking/whisking.mp4 125 whisk right
 ```
 
+### Task-2 batch hand reconstruction (whole dataset, multi-GPU)
+
+Reconstruct hands (MANO + 2D mask + de-jittered trajectory + QC) for **every
+(sequence, camera) clip** of the HO-Tracker `human_demo` dataset, distributed across
+GPUs. Real camera intrinsics are read from each `camera_calib/<cam>/cam_intr.pkl`.
+
+```bash
+./run_hand_task2.sh 0,1,2,3,4,5,6            # all 36 clips across 7 GPUs
+./run_hand_task2.sh 0 --sequences <seq_dir> --cameras camera_side_1   # one clip
+./run_hand_task2.sh 0,1,2 --skip-existing    # resume, skip finished clips
+```
+
+Driver `scripts/hand/run_hand_batch.py` runs, per clip: HaWoR (`hawor` env) →
+`smooth_hand_npz.py` → `render_hands_overlay.py` → `export_hand_mask.py` →
+`hand_qc.py` (all `sam3d` env). Modules live in `scripts/hand/`.
+
+**Outputs** (`outputs/hand/<sequence>/<camera>/`, camera frame — Task-4 ready):
+`all_hand_meshes[_smoothed].npz`, `hand_mesh_overlay.mp4`, `hand_mask_overlay.mp4`,
+`keyframes_grid.png`, `qc_report.json`, plus `intrinsics.json` / `img_focal.txt` /
+`config.json`. Batch index: `outputs/hand/INDEX.md` + `SUMMARY.json`. Detailed
+single-clip walkthrough: [`HAND_RECON_HOWTO.md`](HAND_RECON_HOWTO.md).
+
+> Headless note: HaWoR's aitviewer overlay needs OpenGL and fails on this host; the npz/masks
+> are saved *before* that step, and `render_hands_overlay.py` re-renders the overlay with PyTorch3D.
+
 ### Details on Pipeline Stages
 | # | stage | script | env |
 |---|---|---|---|
